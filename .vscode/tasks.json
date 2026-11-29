@@ -7,7 +7,7 @@
             "command": "cmd.exe",
             "args": [
                 "/c",
-                "C:\\devKitPro\\msys2\\opt\\wonderful\\wonderful_shell.cmd",
+                "C:\\msys64\\opt\\wonderful\\wonderful_shell.cmd",
                 "-defterm",
                 "-no-start",
                 "-where",
