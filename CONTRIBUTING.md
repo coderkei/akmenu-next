@@ -7,18 +7,15 @@ Bug fixes, new features, documentation improvements, compatibility fixes, and ot
 ## Toolchain and compatibility
 
 AKMenu-Next builds with **BlocksDS 1.25.0** on the Wonderful Toolchain. Follow the [build instructions](README.md#building-from-source) and use the BlocksDS libnds headers, picolibc, and SDK tools.
-
-Keep build tools and dependencies within the BlocksDS and Wonderful environment. If devkitPro is also installed, check the build log for devkitPro tools, headers, or libraries before changing code to fix a build failure.
-
-Use BlocksDS documentation and examples for SDK APIs. devkitPro's Calico and libnds 2.x are outside the supported build environment. Preserve existing hardware behaviour, especially ARM7/ARM9 communication, interrupts, startup, and loader hand-offs.
+This project is no longer built with devkitARM and is not compatible with devkitARM Toolchains & devkitPro Calico.
 
 ## Keep contributions focused
 
 Please keep changes focused on the issue or feature being addressed. Avoid unnecessarily rewriting large portions of code, as this makes pull requests harder to review and may result in rejection.
 
-AKMenu-Next runs on resource-constrained Nintendo DS hardware. New code should be mindful of CPU usage, memory consumption, binary size, and runtime overhead.
+AKMenu-Next runs on Nintendo DS hardware which is resource-constrained by today's standards. Please be mindful of CPU usage, memory consumption, binary size, and runtime overhead, after all you're dealing with a portable handheld from over 20 years ago :D
 
-Existing code may contain platform-specific or legacy behaviour that looks unusual but exists for compatibility reasons. Please ensure you fully understand this code before removing or substantially rewriting it.
+Existing code may contain DS-specific or legacy behaviour that looks unusual but exists for compatibility reasons or Nintendo DS coding conventions. Please ensure you fully understand this code before removing or substantially rewriting it.
 
 ## AI Contribution Policy
 
