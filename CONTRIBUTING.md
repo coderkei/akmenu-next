@@ -7,7 +7,7 @@ Bug fixes, new features, documentation improvements, compatibility fixes, and ot
 ## Toolchain and compatibility
 
 AKMenu-Next builds with **BlocksDS 1.25.0** on the Wonderful Toolchain. Follow the [build instructions](README.md#building-from-source) and use the BlocksDS libnds headers, picolibc, and SDK tools.
-This project is no longer built with devkitARM and is not compatible with devkitARM Toolchains & devkitPro Calico.
+This project was originally built with devkitARM but is no longer compatible with devkitARM Toolchains & devkitPro Calico. You might still see remnants of code relating to this in the codebase so please be mindful of this.
 
 ## Keep contributions focused
 
