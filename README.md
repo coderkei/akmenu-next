@@ -13,17 +13,20 @@
 
 ## AKMenu-Next
 
-AKMenu-Next is a frontend for [nds-bootstrap](https://github.com/DS-Homebrew/nds-bootstrap/) and [Pico-Loader](https://github.com/LNH-team/pico-loader), based on [lifehansolhacker's akmenu4 port](https://github.com/akmenu4/akmenu4). The goal is to bring back the classic Acekard/Wood menu on modern setups, and to extend and modernise it along the way. It runs on flashcarts, the DSpico, DSi and 3DS.
+AKMenu-Next is a frontend for [nds-bootstrap](https://github.com/DS-Homebrew/nds-bootstrap/) and [Pico-Loader](https://github.com/LNH-team/pico-loader), based on [lifehansolhacker's akmenu4 port](https://github.com/akmenu4/akmenu4). The goal is to bring back the legendary Acekard/Wood R4 menu on modern setups, and to extend and modernise it along the way. It runs on flashcarts, the DSpico, DSi and 3DS.
 
 Features:
 
+* Wood R4/Acekard user interface
 * Launch DS games and homebrew with nds-bootstrap or Pico-Loader, with per-game settings
 * Themes, game covers and theme music
 * Cheats with `usrcheat.dat`
 * Plugins for other file types (NES, SNES, GBC, GBA, Videos and more)
 * Save slots for DS games
-* Slot-1 cards on DSi (with the card's banner shown in the menu), Slot-2 and EZ Flash 3 in 1 support for GBA games
+* Slot-1 cards on DSi & 3DS (with the card's banner shown in the menu)
+* Slot-2 for both GBA and PASSME mode and EZ Flash 3 in 1 support for GBA games
 * Available in multiple languages
+* Built on the modern & actively developed BlocksDS toolchain
 
 ## Installing
 
@@ -42,7 +45,7 @@ Clone the repo with submodules (`nds-bootloader` is needed) and keep the folder 
 Then from the BlocksDS shell (the Wonderful Toolchain Shell on Windows):
 
 ```sh
-make -j2 && cd package && ./package.sh
+make -j $(nproc) && cd package && ./package.sh
 ```
 
 This gives you `akmenu-next-flashcart.zip`, `akmenu-next-pico.zip`, `akmenu-next-dsi.zip` and `akmenu-next-3ds.zip` in the `package` folder.
