@@ -42,8 +42,10 @@
 
 #include <dirent.h>
 #include <fat.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
+#include "launcher/ArgvShortcut.h"
 #include "launcher/HomebrewLauncher.h"
 #include "launcher/DSpicoLauncher.h"
 #include "launcher/NdsBootstrapLauncher.h"
@@ -56,6 +58,74 @@
 using namespace akui;
 
 namespace {
+void launchNativeFile(const std::string& path, const std::string& displayName, DSRomInfo& info,
+                      bool isMenu, bool favorite) {
+    progressWnd().setTipText("Loading " + displayName + "...");
+    progressWnd().show();
+    progressWnd().setPercent(0);
+    const TLaunchResult result = launchRom(path, info, isMenu, favorite ? "yes" : "no");
+    progressWnd().setPercent(100);
+    progressWnd().hide();
+    if (result == ELaunchNoFreeSpace) printSavePreparationError();
+}
+
+void launchArgvShortcut(const std::string& shortcut, const std::string& displayName, bool favorite) {
+    std::vector<std::string> arguments;
+    switch (readArgvShortcut(shortcut, arguments)) {
+        case ArgvShortcutError::ReadFailed:
+            printError(lang().GetString("loader", "argv read failed", "Could not read the shortcut."));
+            return;
+        case ArgvShortcutError::TooLarge:
+            printError(lang().GetString("loader", "argv too large", "Shortcut exceeds the 4 KiB limit."));
+            return;
+        case ArgvShortcutError::InvalidArguments:
+            printError(lang().GetString("loader", "argv invalid",
+                                        "Check the shortcut's quoting and 16-argument limit."));
+            return;
+        case ArgvShortcutError::InvalidTarget:
+            printError(lang().GetString("loader", "argv invalid target",
+                                        "The shortcut must point to a DS or DSi executable."));
+            return;
+        case ArgvShortcutError::None:
+            break;
+    }
+
+    const std::string& target = arguments.front();
+    struct stat st;
+    if (stat(target.c_str(), &st) != 0 || !S_ISREG(st.st_mode)) {
+        printLoaderNotFound(target, lang().GetString("loader", "argv target missing",
+                                                    "Check the executable path in the shortcut:"));
+        return;
+    }
+    DSRomInfo rominfo;
+    rominfo.MayBeDSRom(target);
+    if (!rominfo.isDSRom()) {
+        printError(lang().GetString("loader", "argv bad executable",
+                                    "Could not read a valid DS or DSi title at the shortcut path."));
+        return;
+    }
+    const bool homebrew = rominfo.isHomebrew() && !rominfo.isDSiWare();
+    if (arguments.size() == 1) {
+        if (homebrew) cRecent::AddToRecent(shortcut);
+        const bool isMenu = homebrew && target.substr(target.find_last_of('/') + 1) == "BOOT.NDS";
+        launchNativeFile(target, displayName, rominfo, isMenu, favorite);
+        return;
+    }
+    if (!homebrew) {
+        printError(lang().GetString("loader", "argv retail arguments",
+                                    "Only homebrew shortcuts can pass extra arguments."));
+        return;
+    }
+
+    // Use the loader that can pass the entire argument list unchanged.
+    std::vector<const char*> argv;
+    argv.reserve(arguments.size());
+    for (const auto& argument : arguments) argv.push_back(argument.c_str());
+    themeMusic().stop();
+    cRecent::AddToRecent(shortcut);
+    if (!checkNdsLaunch(runNdsFile(argv.front(), argv.size(), argv.data()))) themeMusic().start();
+}
+
 bool canUsePluginHbBootstrap() {
     return fsManager().isDsiSdMode();
 }
@@ -499,6 +569,10 @@ void cMainWnd::launchSelected() {
         _mainList->enterDir(fullPath);
         return;
     }
+    if (isArgvShortcut(fullPath)) {
+        launchArgvShortcut(fullPath, romName, _mainList->IsFavorites());
+        return;
+    }
 
     DSRomInfo rominfo;
     if (!_mainList->getRomInfo(_mainList->selectedRowId(), rominfo)) return;
@@ -525,15 +599,8 @@ void cMainWnd::launchSelected() {
     dbg_printf("(%s)\n", fullPath.c_str());
     dbg_printf("%d\n", fullPath[fullPath.size() - 1]);
 
-    progressWnd().setTipText("Loading " + romName + "...");
-    progressWnd().show();
-    progressWnd().setPercent(0);
-    const TLaunchResult result = launchRom(fullPath, rominfo,
-            rominfo.isHomebrew() && romName == "BOOT.NDS",
-            _mainList->IsFavorites() ? "yes" : "no");
-    progressWnd().setPercent(100);
-    progressWnd().hide();
-    if (result == ELaunchNoFreeSpace) printSavePreparationError();
+    launchNativeFile(fullPath, romName, rominfo, rominfo.isHomebrew() && romName == "BOOT.NDS",
+                     _mainList->IsFavorites());
 }
 
 void cMainWnd::onKeyBPressed() {
