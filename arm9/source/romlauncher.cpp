@@ -7,6 +7,7 @@
 */
 
 #include <sys/stat.h>
+#include <strings.h>
 #include "romlauncher.h"
 #include "cheat.h"
 #include "exptools.h"
@@ -15,10 +16,12 @@
 #include "recent.h"
 #include "thememusic.h"
 
+#include "launcher/ArgvShortcut.h"
 #include "launcher/HomebrewLauncher.h"
 #include "launcher/ILauncher.h"
 #include "launcher/NdsBootstrapLauncher.h"
 #include "launcher/DSpicoLauncher.h"
+#include "launcher/nds_loader_arm9.h"
 
 static SAVE_TYPE PrefillGame(u32 aGameCode) {
     if (0x45444759 == aGameCode)  // YGDE: 2209 - Diary Girl (USA)
@@ -136,16 +139,17 @@ static u32 SaveSize(SAVE_TYPE st) {
 }
 
 TLaunchResult launchRom(const std::string& aFullPath, DSRomInfo& aRomInfo, bool aMenu,
-                        const std::string& favorite) {
+                        const std::string& favorite, const std::string& shortcut) {
     u32 flags = 0;
     long cheatOffset = 0;
     size_t cheatSize = 0;
     std::string saveName;
     ILauncher* launcher = nullptr;
     const bool isDsiWare = aRomInfo.isDSiWare();
+    const bool isHomebrew = aRomInfo.isHomebrew() && !isDsiWare;
     bool hb = false;
 
-    if (!aRomInfo.isHomebrew() || isDsiWare) {
+    if (!isHomebrew) {
         u32 gameCode;
         memcpy(&gameCode, aRomInfo.saveInfo().gameCode, sizeof(gameCode));  // because alignment
         bool isBigSave = false;
@@ -196,7 +200,6 @@ TLaunchResult launchRom(const std::string& aFullPath, DSRomInfo& aRomInfo, bool 
                                                          bigSaveSize);
             if (!isBigSave) return ELaunchNoFreeSpace;
             flags |= PATCH_SD_SAVE | (bigSaveMask << PATCH_SAVE_SHIFT);
-            saveManager().saveLastInfo(aFullPath, favorite);
         } else if (!isDsiWare) {
             SAVE_TYPE st = (SAVE_TYPE)aRomInfo.saveInfo().saveType;
             if (ST_UNKNOWN == st) st = ST_AUTO;
@@ -211,7 +214,6 @@ TLaunchResult launchRom(const std::string& aFullPath, DSRomInfo& aRomInfo, bool 
             }
             if (cSaveManager::initializeSaveFile(saveLocation, saveSlot, SaveSize(st))) {
                 flags |= PATCH_SD_SAVE | (SaveMask(st) << PATCH_SAVE_SHIFT);
-                saveManager().saveLastInfo(aFullPath, favorite);
             } else {
                 return ELaunchNoFreeSpace;
             }
@@ -251,7 +253,6 @@ TLaunchResult launchRom(const std::string& aFullPath, DSRomInfo& aRomInfo, bool 
         }
 
     } else {
-        if (!aMenu) saveManager().saveLastInfo(aFullPath, favorite);
         switch (gs().hbStrap) {
             case 1:
                 hb = true;
@@ -266,17 +267,88 @@ TLaunchResult launchRom(const std::string& aFullPath, DSRomInfo& aRomInfo, bool 
                 break;
         }
     }
-    if (!aRomInfo.isHomebrew() || isDsiWare) {
-        cRecent::AddToRecent(aFullPath);
+    // Keep title settings and saves tied to the executable, but replay the shortcut.
+    const auto& historyPath = shortcut.empty() ? aFullPath : shortcut;
+    const bool savedLast = (!isHomebrew || !aMenu) && (!isDsiWare || !shortcut.empty()) &&
+                           saveManager().saveLastInfo(historyPath, favorite);
+    if (!isHomebrew || !shortcut.empty()) {
+        cRecent::AddToRecent(historyPath);
     }
     themeMusic().stop();
     if (!launcher->launchRom(aFullPath, saveName, flags, cheatOffset, cheatSize, hb)) {
+        if (!shortcut.empty() && savedLast) saveManager().clearLastInfo();
         themeMusic().start();
     }
     return ELaunchRomOk;
 }
 
+void launchArgvShortcut(const std::string& shortcut, const std::string& favorite) {
+    std::vector<std::string> arguments;
+    switch (readArgvShortcut(shortcut, arguments)) {
+        case ArgvShortcutError::ReadFailed:
+            printError(lang().GetString("loader", "argv read failed", "Could not read the shortcut."));
+            return;
+        case ArgvShortcutError::TooLarge:
+            printError(lang().GetString("loader", "argv too large", "Shortcut exceeds the 4 KiB limit."));
+            return;
+        case ArgvShortcutError::InvalidArguments:
+            printError(lang().GetString("loader", "argv invalid",
+                                        "Check the shortcut's quoting and 16-argument limit."));
+            return;
+        case ArgvShortcutError::InvalidTarget:
+            printError(lang().GetString("loader", "argv invalid target",
+                                        "The shortcut must point to a DS or DSi executable."));
+            return;
+        case ArgvShortcutError::None:
+            break;
+    }
+
+    const std::string& target = arguments.front();
+    struct stat st;
+    if (stat(target.c_str(), &st) != 0 || !S_ISREG(st.st_mode)) {
+        printLoaderNotFound(target, lang().GetString("loader", "argv target missing",
+                                                    "Check the executable path in the shortcut:"));
+        return;
+    }
+    DSRomInfo rominfo;
+    rominfo.MayBeDSRom(target);
+    if (!rominfo.isDSRom()) {
+        printError(lang().GetString("loader", "argv bad executable",
+                                    "Could not read a valid DS or DSi title at the shortcut path."));
+        return;
+    }
+    const bool homebrew = rominfo.isHomebrew() && !rominfo.isDSiWare();
+    const bool isMenu = homebrew &&
+                        !strcasecmp(target.c_str() + target.find_last_of('/') + 1, "BOOT.NDS");
+    if (arguments.size() == 1) {
+        if (launchRom(target, rominfo, isMenu, favorite, shortcut) == ELaunchNoFreeSpace)
+            printSavePreparationError();
+        return;
+    }
+    if (!homebrew) {
+        printError(lang().GetString("loader", "argv retail arguments",
+                                    "Only homebrew shortcuts can pass extra arguments."));
+        return;
+    }
+
+    // Use the loader that can pass the entire argument list unchanged.
+    std::vector<const char*> argv;
+    argv.reserve(arguments.size());
+    for (const auto& argument : arguments) argv.push_back(argument.c_str());
+    const bool savedLast = !isMenu && saveManager().saveLastInfo(shortcut, favorite);
+    cRecent::AddToRecent(shortcut);
+    themeMusic().stop();
+    if (!checkNdsLaunch(runNdsFile(argv.front(), argv.size(), argv.data()))) {
+        if (savedLast) saveManager().clearLastInfo();
+        themeMusic().start();
+    }
+}
+
 void autoLaunchRom(const std::string& aFullPath, const std::string& favorite) {
+    if (isArgvShortcut(aFullPath)) {
+        launchArgvShortcut(aFullPath, favorite);
+        return;
+    }
     DSRomInfo rominfo;
     rominfo.MayBeDSRom(aFullPath);
     if (rominfo.isDSRom() && launchRom(aFullPath, rominfo, false, favorite) == ELaunchNoFreeSpace) {

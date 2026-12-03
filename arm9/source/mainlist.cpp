@@ -300,6 +300,7 @@ bool cMainList::enterDir(const std::string& dirName) {
     extNames.push_back(".dsi");
     extNames.push_back(".srl");
     extNames.push_back(".ids");
+    extNames.push_back(".argv");
     if (gs().showGbaRoms > 0) extNames.push_back(".gba");
     const std::vector<std::string>& pluginExtensions = pluginManager().extensions();
     extNames.insert(extNames.end(), pluginExtensions.begin(), pluginExtensions.end());
@@ -460,6 +461,8 @@ bool cMainList::enterDir(const std::string& dirName) {
                     rominfo.setBannerFromIcon("nds_save_banner.bin", "", nds_save_banner_bin);
                 } else if (".gba" == extName) {
                     rominfo.MayBeGbaRom(filename);
+                } else if (".argv" == extName) {
+                    rominfo.setBannerFromIcon("unknown_banner.bin", "", unknown_banner_bin);
                 } else if (".nds" != extName && ".ndz" != extName && ".dsi" != extName &&
                            ".srl" != extName && ".ids" != extName) {
                     const cPluginManager::PluginAssociation* plugin = pluginManager().findPlugin(filename);
