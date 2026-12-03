@@ -317,13 +317,13 @@ eRunNdsRetCode runNds (const void* loader, u32 loaderSize, u32 cluster, bool ini
 		{
 			if (argSize & 1) 
 			{
-				argTempVal |= (*argChar) << 8;
+				argTempVal |= (u8)*argChar << 8;
 				*argData = argTempVal;
 				++argData;
 			} 
 			else 
 			{
-				argTempVal = *argChar;
+				argTempVal = (u8)*argChar;
 			}
 		}
 		if (argSize & 1)
