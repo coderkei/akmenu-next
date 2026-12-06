@@ -44,6 +44,7 @@
 #include <fat.h>
 #include <unistd.h>
 
+#include "launcher/ArgvShortcut.h"
 #include "launcher/HomebrewLauncher.h"
 #include "launcher/DSpicoLauncher.h"
 #include "launcher/NdsBootstrapLauncher.h"
@@ -56,6 +57,17 @@
 using namespace akui;
 
 namespace {
+void launchNativeFile(const std::string& path, const std::string& displayName, DSRomInfo& info,
+                      bool isMenu, bool favorite) {
+    progressWnd().setTipText("Loading " + displayName + "...");
+    progressWnd().show();
+    progressWnd().setPercent(0);
+    const TLaunchResult result = launchRom(path, info, isMenu, favorite ? "yes" : "no");
+    progressWnd().setPercent(100);
+    progressWnd().hide();
+    if (result == ELaunchNoFreeSpace) printSavePreparationError();
+}
+
 bool canUsePluginHbBootstrap() {
     return fsManager().isDsiSdMode();
 }
@@ -499,6 +511,10 @@ void cMainWnd::launchSelected() {
         _mainList->enterDir(fullPath);
         return;
     }
+    if (isArgvShortcut(fullPath)) {
+        launchArgvShortcut(fullPath, _mainList->IsFavorites() ? "yes" : "no");
+        return;
+    }
 
     DSRomInfo rominfo;
     if (!_mainList->getRomInfo(_mainList->selectedRowId(), rominfo)) return;
@@ -525,15 +541,8 @@ void cMainWnd::launchSelected() {
     dbg_printf("(%s)\n", fullPath.c_str());
     dbg_printf("%d\n", fullPath[fullPath.size() - 1]);
 
-    progressWnd().setTipText("Loading " + romName + "...");
-    progressWnd().show();
-    progressWnd().setPercent(0);
-    const TLaunchResult result = launchRom(fullPath, rominfo,
-            rominfo.isHomebrew() && romName == "BOOT.NDS",
-            _mainList->IsFavorites() ? "yes" : "no");
-    progressWnd().setPercent(100);
-    progressWnd().hide();
-    if (result == ELaunchNoFreeSpace) printSavePreparationError();
+    launchNativeFile(fullPath, romName, rominfo, rominfo.isHomebrew() && romName == "BOOT.NDS",
+                     _mainList->IsFavorites());
 }
 
 void cMainWnd::onKeyBPressed() {

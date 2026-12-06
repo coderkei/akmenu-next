@@ -18,5 +18,6 @@ enum TLaunchResult {
 };
 
 TLaunchResult launchRom(const std::string& aFullPath, DSRomInfo& aRomInfo, bool aMenu,
-                        const std::string& favorite);
+                        const std::string& favorite, const std::string& shortcut = {});
+void launchArgvShortcut(const std::string& shortcut, const std::string& favorite);
 void autoLaunchRom(const std::string& aFullPath, const std::string& favorite);
