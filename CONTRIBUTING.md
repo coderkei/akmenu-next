@@ -6,16 +6,18 @@ Bug fixes, new features, documentation improvements, compatibility fixes, and ot
 
 ## Toolchain and compatibility
 
-AKMenu-Next builds with **BlocksDS 1.25.0** on the Wonderful Toolchain. Follow the [build instructions](README.md#building-from-source) and use the BlocksDS libnds headers, picolibc, and SDK tools.
+AKMenu-Next is built with **BlocksDS 1.25.0** on the Wonderful Toolchain. Follow the [build instructions](README.md#building-from-source) and use the BlocksDS libnds headers, picolibc, and SDK tools.
 This project was originally built with devkitARM but is no longer compatible with devkitARM Toolchains & devkitPro Calico. You might still see remnants of code relating to this in the codebase so please be mindful of this.
 
 ## Keep contributions focused
 
-Please keep changes focused on the issue or feature being addressed. Avoid unnecessarily rewriting large portions of code, as this makes pull requests harder to review and may result in rejection.
+Please keep changes focused on the issue or feature being addressed. Avoid unnecessarily rewriting large portions of code, as this makes pull requests harder to review and may result in the PR being rejected.
 
 AKMenu-Next runs on Nintendo DS hardware which is resource-constrained by today's standards. Please be mindful of CPU usage, memory consumption, binary size, and runtime overhead, after all you're dealing with a portable handheld from over 20 years ago :D
 
 Existing code may contain DS-specific or legacy behaviour that looks unusual but exists for compatibility reasons or Nintendo DS coding conventions. Please ensure you fully understand this code before removing or substantially rewriting it.
+
+Please avoid introducing unnecessary dependencies and use existing project functionality and dependencies where practical. If a new dependency is required, please explain why and ensure it is compatible with the project's supported toolchain and Nintendo DS hardware.
 
 ## AI Contribution Policy
 
@@ -59,46 +61,9 @@ Your disclosure in the pull request description should ideally explain:
 
 **Pull requests containing AI-generated or substantially AI-modified code that do not disclose the use of AI may be rejected.**
 
-### AI-generated audio and visual assets
-
-Pull requests containing audio or visual assets generated or modified using generative AI will be rejected. We feel that AI coding and the generation of art, music and sound assets using AI are two different things and would like to keep the project free of the latter.
-
-This includes, but is not limited to:
-
-- Themes containing AI-generated or AI-modified visual assets.
-- Icons.
-- Artwork and illustrations.
-- Background images.
-- Background music (BGM).
-- Sound effects.
-
-This restriction does not prohibit the use of AI to assist with programming functionality relating to these assets, provided the other requirements of this policy are followed.
-
-### Summary
-
-- AI may be used to generate code or explore ideas.
-- Comments, issues, and pull request descriptions must be written in your own voice.
-- Contributions must be fully understood and explainable by the contributor.
-- The use of AI to generate or substantially modify code must be disclosed.
-- Contributors remain responsible for reviewing and testing their changes.
-- AI-generated or AI-modified audio and visual assets are not accepted.
-- All other contribution guidelines must still be followed.
+Pull requests containing audio or visual assets that were generated or modified using generative AI will be rejected. We feel that AI coding and the generation of art, music and sound assets using AI are two different things and would like to keep the project free of the latter.
 
 Our aim is to ensure quality and maintain the joy of collaborating and communicating with real people.
-
-## Licensing and permissions
-
-Any third-party code or media assets included in contributions must be used with permission from the copyright holder, be in the public domain, or be covered by a compatible licence that permits their use and redistribution, such as an appropriate Creative Commons licence for media assets.
-
-Please ensure all applicable licensing and attribution requirements are followed and provide details of the original source and licence where required.
-
-For an example of this, you can check the themes that AKMenu-Next comes with, they all have a file stating the license of the music being used.
-
-## Dependencies
-
-Please avoid introducing unnecessary dependencies and use existing project functionality and dependencies where practical.
-
-If a new dependency is required, please explain why and ensure it is compatible with the project's supported toolchain and Nintendo DS hardware.
 
 ## Testing
 
