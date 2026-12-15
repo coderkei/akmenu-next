@@ -270,7 +270,7 @@ class cSaveManager {
 
     bool exportCustomSaveList(const std::string& filename);
 
-    void updateCustomSaveList(const SAVE_INFO_EX& aSaveInfo);
+    bool updateCustomSaveList(const SAVE_INFO_EX& aSaveInfo);
 
     bool saveLastInfo(const std::string& romFilename, const std::string& favorite);
 
@@ -295,6 +295,7 @@ class cSaveManager {
   protected:
     std::vector<SAVE_INFO> _saveList;
 
+    bool _customListReady = false;
     std::vector<SAVE_INFO_EX> _customSaveList;
 };
 
