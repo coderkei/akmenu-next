@@ -45,6 +45,12 @@ static bool loadSaveList(const std::string& filename, std::vector<SAVE_INFO_EX>&
         SAVE_INFO_EX_HEADER header = {SAVE_INFO_EX_HEADER_MAGIC, sizeof(SAVE_INFO), saveCount, 0};
         if (1 != fread(&header, sizeof(header), 1, f)) break;
         if (header.marker != SAVE_INFO_EX_HEADER_MAGIC) break;
+        if (header.itemSize < SAVE_INFO_EX_COMPARE_SIZE || header.itemSize > sizeof(SAVE_INFO_EX))
+            break;
+        struct stat st;
+        if (fstat(fileno(f), &st) != 0 || st.st_size < static_cast<off_t>(sizeof(header)) ||
+            header.itemCount > (st.st_size - sizeof(header)) / header.itemSize)
+            break;
         data = new u8[header.itemSize * header.itemCount];
         u32 copiedSize = std::min((unsigned int)header.itemSize, sizeof(SAVE_INFO_EX));
         if (header.itemCount != fread(data, header.itemSize, header.itemCount, f)) break;
@@ -91,52 +97,58 @@ static bool loadOfficialSaveList(const std::string& filename, std::vector<SAVE_I
 }
 
 bool cSaveManager::importSaveList(const std::string& customFile, const std::string& officialFile) {
-    loadSaveList(customFile, _customSaveList);
+    // A missing list can be created. Never replace one that we failed to read.
+    struct stat st;
+    _customListReady = loadSaveList(customFile, _customSaveList) ||
+                       (stat(customFile.c_str(), &st) != 0 && errno == ENOENT);
     loadOfficialSaveList(officialFile, _saveList);
     return true;
 }
 
 bool cSaveManager::exportCustomSaveList(const std::string& filename) {
-    int f = open(filename.c_str(), O_WRONLY | O_CREAT | O_TRUNC);
-    if (f < 0) {
-        dbg_printf("fopen %s fail\n", filename.c_str());
+    // A failed preference write must not truncate every game's settings.
+    const std::string temporary = filename + ".tmp";
+    const std::string backup = filename + ".bak";
+    struct stat st;
+    if (stat(temporary.c_str(), &st) == 0 || errno != ENOENT) return false;
+    if (stat(backup.c_str(), &st) == 0 || errno != ENOENT) return false;
+    const bool replace = stat(filename.c_str(), &st) == 0;
+    if (replace ? !S_ISREG(st.st_mode) : errno != ENOENT) return false;
+
+    int f = open(temporary.c_str(), O_WRONLY | O_CREAT | O_EXCL, 0666);
+    if (f < 0) return false;
+    const u32 count = _customSaveList.size();
+    const SAVE_INFO_EX_HEADER header = {SAVE_INFO_EX_HEADER_MAGIC, sizeof(SAVE_INFO_EX), count, 0};
+    const size_t bytes = sizeof(SAVE_INFO_EX) * count;
+    bool written = write(f, &header, sizeof(header)) == sizeof(header) &&
+                   write(f, _customSaveList.data(), bytes) == static_cast<ssize_t>(bytes);
+    if (close(f) != 0 || !written || (replace && rename(filename.c_str(), backup.c_str()) != 0)) {
+        remove(temporary.c_str());
         return false;
     }
-    bool res = false;
-    do {
-        u32 count = _customSaveList.size();
-        SAVE_INFO_EX_HEADER header = {SAVE_INFO_EX_HEADER_MAGIC, sizeof(SAVE_INFO_EX), count, 0};
-        // libelm hack
-        lseek(f, sizeof(header) + sizeof(SAVE_INFO_EX) * count, SEEK_SET);
-        lseek(f, 0, SEEK_SET);
-        //
-        ssize_t written = write(f, &header, sizeof(header));
-        if (written != sizeof(header)) {
-            dbg_printf("%s write length error %d\n", filename.c_str(), written);
-            break;
-        }
-        written = write(f, &_customSaveList[0], sizeof(SAVE_INFO_EX) * count);
-        if (static_cast<ssize_t>(sizeof(SAVE_INFO_EX) * count) != written) {
-            dbg_printf("%s write length error %d\n", filename.c_str(), written);
-            break;
-        }
-        res = true;
-    } while (false);
-    close(f);
-    return res;
+    if (rename(temporary.c_str(), filename.c_str()) != 0) {
+        if (replace) rename(backup.c_str(), filename.c_str());
+        remove(temporary.c_str());
+        return false;
+    }
+    if (replace) remove(backup.c_str());
+    return true;
 }
 
-void cSaveManager::updateCustomSaveList(const SAVE_INFO_EX& aSaveInfo) {
-    size_t i = 0;
-    for (i = 0; i < _customSaveList.size(); ++i) {
-        if (0 == memcmp(&_customSaveList[i], &aSaveInfo, SAVE_INFO_EX_COMPARE_SIZE)) {
-            _customSaveList[i] = aSaveInfo;
-            break;
-        }
+bool cSaveManager::updateCustomSaveList(const SAVE_INFO_EX& aSaveInfo) {
+    if (!_customListReady) return false;
+    for (auto& entry : _customSaveList) {
+        if (memcmp(&entry, &aSaveInfo, SAVE_INFO_EX_COMPARE_SIZE) != 0) continue;
+        const SAVE_INFO_EX previous = entry;
+        entry = aSaveInfo;
+        if (exportCustomSaveList(SFN_CUSTOM_SAVELIST)) return true;
+        entry = previous;
+        return false;
     }
-    if (i == _customSaveList.size()) _customSaveList.push_back(aSaveInfo);
-
-    exportCustomSaveList(SFN_CUSTOM_SAVELIST);
+    _customSaveList.push_back(aSaveInfo);
+    if (exportCustomSaveList(SFN_CUSTOM_SAVELIST)) return true;
+    _customSaveList.pop_back();
+    return false;
 }
 
 bool cSaveManager::saveLastInfo(const std::string& romFilename, const std::string& favorite) {

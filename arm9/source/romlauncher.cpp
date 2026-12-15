@@ -150,6 +150,17 @@ TLaunchResult launchRom(const std::string& aFullPath, DSRomInfo& aRomInfo, bool 
     bool hb = false;
 
     if (!isHomebrew) {
+        // Resolve once, before creating saves or updating launch history.
+        // Pico Loader handles missing DSi parts itself, including NDZ launches.
+        const u8 loader = aRomInfo.saveInfo().getLoader();
+        const bool usePicoLoader = aRomInfo.isNdz() ||
+                (((gs().pico && loader == 2) || loader == 0) && aFullPath[0] != 's' &&
+                 (!isDsiWare || isDSiMode()));
+        bool forceDs = false;
+        if (!usePicoLoader && !isDsiWare &&
+            !NdsBootstrapLauncher::confirmRunMode(aFullPath, aRomInfo.saveInfo(), forceDs))
+            return ELaunchCancelled;
+
         u32 gameCode;
         memcpy(&gameCode, aRomInfo.saveInfo().gameCode, sizeof(gameCode));  // because alignment
         bool isBigSave = false;
@@ -239,18 +250,10 @@ TLaunchResult launchRom(const std::string& aFullPath, DSRomInfo& aRomInfo, bool 
         u8 language = aRomInfo.saveInfo().getLanguage();
         if (language) flags |= (language << PATCH_LANGUAGE_SHIFT) & PATCH_LANGUAGE_MASK;
 
-        u8 loader = aRomInfo.saveInfo().getLoader();
-        // loader = 0: pico, 1: nds-bootstrap, 2: global
-        const bool usePicoLoader = ((gs().pico && loader == 2) || loader == 0) &&
-                                   aFullPath[0] != 's' &&
-                                   (!isDsiWare || isDSiMode());
-        if (aRomInfo.isNdz() ||
-            usePicoLoader) {
+        if (usePicoLoader)
             launcher = new DSpicoLauncher();
-        }
-        else {
-            launcher = new NdsBootstrapLauncher();
-        }
+        else
+            launcher = new NdsBootstrapLauncher(forceDs);
 
     } else {
         switch (gs().hbStrap) {

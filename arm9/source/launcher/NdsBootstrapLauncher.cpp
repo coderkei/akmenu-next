@@ -26,6 +26,7 @@
 #include "../language.h"
 #include "../overlaylanguage.h"
 #include "../ui/msgbox.h"
+#include "../ui/keymessage.h"
 #include "../ui/progresswnd.h"
 #include "ILauncher.h"
 #include "../debugoverlay.h"
@@ -172,6 +173,50 @@ static std::string replaceSaveExtension(const std::string& path, const char* ext
     return path.substr(0, dot) + extension;
 }
 
+enum class DsiCheck { Unchanged, Missing, ReadError };
+
+// Only probe enhanced retail games at launch. Some dumps repeat the DS
+// data at 0x8000 in place of the ARM9i and ARM7i binaries.
+static DsiCheck checkDsiBinaries(FILE* rom) {
+    u8 header[0x1E0];
+    if (fread(header, 1, sizeof(header), rom) != sizeof(header))
+        return DsiCheck::ReadError;
+    if (header[0x12] != 2) return DsiCheck::Unchanged;
+
+    if (fseek(rom, 0, SEEK_END) != 0) return DsiCheck::ReadError;
+    const long size = ftell(rom);
+    if (size < 0) return DsiCheck::ReadError;
+
+    u8 reference[32], sample[32];
+    u32 start[2], length[2];
+    for (int i = 0; i < 2; ++i) {
+        const u8* entry = header + 0x1C0 + i * 16;
+        memcpy(&start[i], entry, sizeof(u32));
+        memcpy(&length[i], entry + 12, sizeof(u32));
+        if (start[i] < 0x8000 || start[i] > static_cast<u32>(size) ||
+            length[i] < sizeof(sample) || length[i] > static_cast<u32>(size) - start[i])
+            return DsiCheck::Missing;
+    }
+    if (start[0] < start[1] + length[1] && start[1] < start[0] + length[0])
+        return DsiCheck::Missing;
+
+    if (fseek(rom, 0x8000, SEEK_SET) != 0 ||
+        fread(reference, 1, sizeof(reference), rom) != sizeof(reference))
+        return DsiCheck::ReadError;
+
+    for (u32 offset : start) {
+        if (fseek(rom, offset, SEEK_SET) != 0 ||
+            fread(sample, 1, sizeof(sample), rom) != sizeof(sample))
+            return DsiCheck::ReadError;
+        if (memcmp(sample, reference, sizeof(sample)) == 0)
+            return DsiCheck::Missing;
+        if ((sample[0] == 0 || sample[0] == 0xFF) &&
+            memcmp(sample, sample + 1, sizeof(sample) - 1) == 0)
+            return DsiCheck::Missing;
+    }
+    return DsiCheck::Unchanged;
+}
+
 static bool getDsiWareHeaderInfo(const std::string& romPath, u32& twlRomSize,
                                  u32& publicSize, u32& privateSize) {
     // sNDSHeaderExt::twlRomSize, pubSavSize, and prvSavSize are at 0x210, 0x238, and 0x23C.
@@ -303,7 +348,86 @@ static bool makeDsiSdAlias(const std::string& path, char* alias, size_t aliasSiz
     memcpy(alias, result.c_str(), result.size());
     return alias[4] != '\0';
 }
+
+class DsModePrompt final : public akui::cMessageBox {
+  public:
+    static constexpr u32 Always = 2;
+
+    DsModePrompt()
+        : cMessageBox(0, 0, 0, 0, nullptr,
+                      lang().GetString("loader", "missing dsi title", "Missing DSi binaries"),
+                      lang().GetString("loader", "missing dsi message",
+                                       "The DSi binaries are missing or incomplete. Use a clean "
+                                       "dump of this ROM, or launch in DS mode."),
+                      MB_OK_CANCEL),
+          _always(0, 0, 56, 18, this, "\x03 " + lang().GetString("loader", "ds always", "Always")) {
+        _buttonOK->setText("\x04 " + lang().GetString("loader", "ds once", "Once"));
+        _buttonCANCEL->setText("\x02 " + lang().GetString("loader", "ds back", "Back"));
+        if (!gs().safeMode) {
+            _always.setStyle(akui::cButton::press);
+            _always.loadAppearance(SFN_BUTTON3);
+            _always.clicked.connect(this, &DsModePrompt::remember);
+            _always.setRelativePosition(_buttonOK->relativePosition());
+            const int gap = _always.size().x + 8;
+            _buttonOK->setRelativePosition(_always.relativePosition() - akui::cPoint(gap, 0));
+            addChildWindow(&_always);
+            _always.show();
+            arrangeChildren();
+        }
+    }
+
+    bool process(const akui::cMessage& msg) override {
+        if (msg.id() != akui::cMessage::keyDown) return cMessageBox::process(msg);
+        switch (static_cast<const akui::cKeyMessage&>(msg).keyCode()) {
+            case akui::cKeyMessage::UI_KEY_B: onCANCEL(); break;
+            case akui::cKeyMessage::UI_KEY_Y: onOK(); break;
+            case akui::cKeyMessage::UI_KEY_X:
+                if (!gs().safeMode) remember();
+                break;
+        }
+        return true; // The A press that opened the game must not accept the warning.
+    }
+
+  private:
+    void remember() { _modalRet = Always; }
+    akui::cButton _always;
+};
 }  // namespace
+
+bool NdsBootstrapLauncher::confirmRunMode(const std::string& path, SAVE_INFO_EX& settings,
+                                         bool& forceDs) {
+    forceDs = false;
+    if (!isDSiMode() || settings.isDsMode()) return true;
+
+    FILE* rom = fopen(path.c_str(), "rb");
+    DsiCheck result = rom ? checkDsiBinaries(rom) : DsiCheck::ReadError;
+    if (rom && fclose(rom) != 0) result = DsiCheck::ReadError;
+    if (result == DsiCheck::Unchanged) return true;
+
+    const bool wasVisible = progressWnd().isVisible();
+    progressWnd().hide();
+    if (result == DsiCheck::ReadError) {
+        printError(LANG("loader", "file access error"));
+        return false;
+    }
+
+    const u32 choice = DsModePrompt().doModal();
+    if (choice == ID_CANCEL) return false;
+    if (choice == DsModePrompt::Always) {
+        SAVE_INFO_EX updated = settings;
+        updated.flags2 &= ~SAVE_INFO_EX_GLOBAL_DS_MODE;
+        updated.flags2 |= SAVE_INFO_EX_DS_MODE;
+        if (!saveManager().updateCustomSaveList(updated)) {
+            printError(lang().GetString("loader", "ds save failed",
+                                        "Could not save DS mode. Check the card and try again."));
+            return false;
+        }
+        settings = updated;
+    }
+    forceDs = true;
+    if (wasVisible) progressWnd().show();
+    return true;
+}
 
 void slot2RamAccess(){
     // if running from NDS slot
@@ -546,7 +670,7 @@ bool NdsBootstrapLauncher::prepareIni(bool hb, const std::string& homebrewArg,
 
     if (_romInfo.isDSiWare()) {
         ini.SetInt("NDS-BOOTSTRAP", "DSI_MODE", 1);
-    } else if (_romInfo.saveInfo().isDsMode()) {
+    } else if (_forceDs || _romInfo.saveInfo().isDsMode()) {
         ini.SetString("NDS-BOOTSTRAP", "DSI_MODE", "0");
     }
 
