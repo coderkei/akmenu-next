@@ -38,7 +38,7 @@ You can make your own themes with [AKTheme Studio](https://coderkei.github.io/ak
 
 ## Building from source
 
-AKMenu-Next builds with BlocksDS 1.25.0 on the Wonderful Toolchain. Follow the BlocksDS setup guide for [Windows](https://blocksds.skylyrac.net/docs/setup/windows/) or [Linux](https://blocksds.skylyrac.net/docs/setup/linux/) to get `blocksds-toolchain` installed. You'll also need `make` and `zip`.
+AKMenu-Next builds with BlocksDS 2.1.0 on the Wonderful Toolchain. Follow the BlocksDS setup guide for [Windows](https://blocksds.skylyrac.net/docs/setup/windows/) or [Linux](https://blocksds.skylyrac.net/docs/setup/linux/) to get `blocksds-toolchain` installed. You'll also need `make` and `zip`.
 
 Clone the repo with submodules (`nds-bootloader` is needed) and keep the folder named `akmenu-next`, since the CIA gets its name from the folder and the package script looks for `akmenu-next.cia`.
 
