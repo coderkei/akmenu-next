@@ -230,11 +230,12 @@ int main() {
     }
 
     irqInit();
+    systemCounterSetup();
     fifoInit();
     touchInit();
 
     // Start the RTC tracking IRQ
-    initClockIRQTimer(LIBNDS_DEFAULT_TIMER_RTC);
+    initClockIRQSystemTask();
 
     fifoSetValue32Handler(FIFO_USER_01, menuValue32Handler, 0);
 
