@@ -13,6 +13,8 @@
 
 class NdsBootstrapLauncher : public ILauncher {
   public:
+    explicit NdsBootstrapLauncher(bool forceDs = false) : _forceDs(forceDs) {}
+    static bool confirmRunMode(const std::string& path, SAVE_INFO_EX& settings, bool& forceDs);
     bool launchRom(std::string romPath, std::string savePath, u32 flags, u32 cheatOffset,
                    u32 cheatSize, bool hb) override;
     bool launchPlugin(std::string romPath, const std::string& argumentPath, bool useArgv,
@@ -26,6 +28,7 @@ class NdsBootstrapLauncher : public ILauncher {
                            u32 cheatOffset, u32 cheatSize, bool hb,
                            const std::string& homebrewArg);
     bool is3DS(void);
+    bool _forceDs;
     bool hotkeyCheck;
     std::string mRomPath;
     std::string mSavePath;
