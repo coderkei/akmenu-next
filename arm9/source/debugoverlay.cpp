@@ -88,6 +88,8 @@ std::string consoleName() {
 }
 
 std::string selectedNdsLoader() {
+    if (gs().woodLoader && fsManager().isFlashcart() && !s_state.dsiMode)
+        return "Wood Loader";
     if (gs().pico) return "Pico-Loader";
     return gs().nightly ? "nds-bootstrap nightly" : "nds-bootstrap release";
 }

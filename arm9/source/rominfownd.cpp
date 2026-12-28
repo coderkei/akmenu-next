@@ -309,6 +309,9 @@ void cRomInfoWnd::pressSaveType(void) {
     const bool hasLoaderSetting =
             fsManager().isFlashcart() &&
             (!_romInfo.isDSiWare() || _fullName.compare(0, 5, "fat:/") == 0);
+    const bool woodEligible = canUseWoodLoader(fsManager().isFlashcart(), isDSiMode(),
+            _fullName.compare(0, 5, "fat:/") == 0, _romInfo.isDSiWare(), _romInfo.isNdz());
+    const u8 storedLoader = _romInfo.saveInfo().getLoader();
     size_t loaderItem = (size_t)-1;
     size_t nightlyItem = (size_t)-1;
     size_t dsmodeItem = (size_t)-1;
@@ -321,14 +324,18 @@ void cRomInfoWnd::pressSaveType(void) {
         _values.push_back("Pico-Loader");
         _values.push_back("nds-bootstrap");
         _values.push_back(LANG("save type", "default"));
+        if (woodEligible)
+            _values.push_back("Wood Loader");
         loaderItem = nextFirstTabItem++;
         settingWnd.addSettingItem(LANG("nds bootstrap", "loader"), _values,
-                                  _romInfo.saveInfo().getLoader());
+                                  !woodEligible && storedLoader == RetailWood ? static_cast<u8>(RetailGlobal) : storedLoader);
     }
 
+    const bool usesWood = woodEligible && (storedLoader == RetailWood ||
+                                          (storedLoader == RetailGlobal && gs().woodLoader));
     if (_fullName.compare(0, 4, "sd:/") == 0 ||
-        (!gs().pico && _romInfo.saveInfo().getLoader() == 2) ||
-        _romInfo.saveInfo().getLoader() == 1) {
+        (!usesWood && !gs().pico && (storedLoader == RetailGlobal || storedLoader == RetailWood)) ||
+        storedLoader == RetailBootstrap) {
         _values.clear();
         _values.push_back(LANG("nds bootstrap", "release"));
         _values.push_back(LANG("nds bootstrap", "nightly"));
@@ -450,7 +457,9 @@ void cRomInfoWnd::pressSaveType(void) {
     if (cardreaddmaItem != (size_t)-1)
         cardreaddma_choice = settingWnd.getItemSelection(0, cardreaddmaItem);
 
-    if (loader_choice == (u8)-1) loader_choice = 2;
+    if (loader_choice == (u8)-1) loader_choice = RetailGlobal;
+    if (!woodEligible && storedLoader == RetailWood && loader_choice == RetailGlobal)
+        loader_choice = RetailWood;
     if (nightly_choice == (u8)-1) nightly_choice = 2;
     if (dsmode_choice == (u8)-1) dsmode_choice = 2;
     if (boostcpu_choice == (u8)-1) boostcpu_choice = 2;

@@ -680,8 +680,12 @@ void cMainWnd::setParam(void) {
         _values.clear();
         _values.push_back("nds-bootstrap");
         _values.push_back("Pico-Loader");
+        const bool showWood = !isDSiMode();
+        if (showWood)
+            _values.push_back("Wood Loader");
         ndsLoaderItem = ndsItem++;
-        settingWnd.addSettingItem(LANG("nds bootstrap", "loader"), _values, gs().pico);
+        settingWnd.addSettingItem(LANG("nds bootstrap", "loader"), _values,
+                                  showWood && gs().woodLoader ? 2 : gs().pico);
     }
 
     _values.clear();
@@ -845,8 +849,14 @@ void cMainWnd::setParam(void) {
     gs().overlayLanguage =
             settingWnd.getItemSelection(TAB_NDS_BOOTSTRAP, ndsOverlayLanguageItem);
 
-    if (fsManager().isFlashcart()) {
-        gs().pico = settingWnd.getItemSelection(TAB_NDS_BOOTSTRAP, ndsLoaderItem);
+    if (ndsLoaderItem != (size_t)-1) {
+        const int loaderChoice = settingWnd.getItemSelection(TAB_NDS_BOOTSTRAP, ndsLoaderItem);
+        if (!isDSiMode() && loaderChoice == 2) {
+            gs().woodLoader = true;
+        } else if (loaderChoice == 0 || loaderChoice == 1) {
+            gs().pico = loaderChoice == 1;
+            if (!isDSiMode()) gs().woodLoader = false;
+        }
     }
     if (isDSiMode()) {
         gs().phatCol = settingWnd.getItemSelection(TAB_NDS_BOOTSTRAP, ndsPhatColorItem);

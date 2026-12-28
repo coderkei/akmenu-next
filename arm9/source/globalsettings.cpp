@@ -58,6 +58,7 @@ cGlobalSettings::cGlobalSettings() {
     hbStrap = 0;
     overridePluginDefaults = false;
     pico = 0;
+    woodLoader = false;
     dsiWareUnlaunch = false;
     // Keep legacy icon=1 configurations on the current global icon behavior.
     // Fresh configurations default to theme icons and fall back per asset.
@@ -111,6 +112,7 @@ void cGlobalSettings::loadSettings() {
     overridePluginDefaults =
             ini.GetInt("system", "overridePluginDefaults", overridePluginDefaults);
     pico = ini.GetInt("system", "pico", pico);
+    woodLoader = ini.GetInt("system", "woodLoader", 0) == 1;
     dsiWareUnlaunch = ini.GetInt("system", "dsiWareUnlaunch", dsiWareUnlaunch);
     iconSource = ini.GetInt("system", "icon", iconSource);
     if (iconSource < EIconBuiltIn || iconSource > EIconTheme) iconSource = EIconTheme;
@@ -181,6 +183,7 @@ void cGlobalSettings::saveSettings() {
     ini.SetInt("system", "hbstrap", hbStrap);
     ini.SetInt("system", "overridePluginDefaults", overridePluginDefaults);
     ini.SetInt("system", "pico", pico);
+    ini.SetInt("system", "woodLoader", woodLoader);
     ini.SetInt("system", "dsiWareUnlaunch", dsiWareUnlaunch);
     ini.SetInt("system", "icon", iconSource);
     ini.SetInt("system", "cardReadDma", cardReadDma);

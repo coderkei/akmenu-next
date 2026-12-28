@@ -13,6 +13,7 @@
 #include <string>
 #include <vector>
 #include "globalsettings.h"
+#include "launcher/RetailLoader.h"
 #include "singleton.h"
 
 typedef struct _SAVE_INFO_T {
@@ -90,6 +91,7 @@ enum DISPLAY_SAVE_TYPE {
 #define SAVE_INFO_EX_GLOBAL_BOOST_CPU (BIT(20))
 #define SAVE_INFO_EX_CARD_READ_DMA (BIT(21))
 #define SAVE_INFO_EX_GLOBAL_CARD_READ_DMA (BIT(22))
+#define SAVE_INFO_EX_WOOD_LOADER (BIT(23))
 
 #define SAVE_INFO_EX_DSIWARE_BOOTER_MASK 0x03
 #define SAVE_INFO_EX_DSIWARE_BOOTER_GLOBAL 0
@@ -124,6 +126,8 @@ typedef struct SAVE_INFO_EX_T {
         return (flags2 & SAVE_INFO_EX_LANGUAGE_MASK) >> SAVE_INFO_EX_LANGUAGE_SHIFT;
     }
     u8 getLoader(void) {
+        if ((flags2 & (SAVE_INFO_EX_WOOD_LOADER | SAVE_INFO_EX_GLOBAL_LOADER)) ==
+                (SAVE_INFO_EX_WOOD_LOADER | SAVE_INFO_EX_GLOBAL_LOADER)) return RetailWood;
         return getFlag(SAVE_INFO_EX_LOADER, SAVE_INFO_EX_GLOBAL_LOADER, true);
     };
     u8 getNightly(void) {
@@ -203,7 +207,12 @@ typedef struct SAVE_INFO_EX_T {
         flags2 |= (icon << SAVE_INFO_EX_ICON_SHIFT) & SAVE_INFO_EX_ICON_MASK;
         setFlag(SAVE_INFO_EX_SD_SAVE, SAVE_INFO_EX_GLOBAL_SD_SAVE, sdsave, true);
         flags2 |= (language << SAVE_INFO_EX_LANGUAGE_SHIFT) & SAVE_INFO_EX_LANGUAGE_MASK;
-        setFlag(SAVE_INFO_EX_LOADER, SAVE_INFO_EX_GLOBAL_LOADER, ndsbootstrap, true);
+        if (ndsbootstrap == RetailWood) {
+            // Older builds read this as Global.
+            flags2 |= SAVE_INFO_EX_WOOD_LOADER | SAVE_INFO_EX_GLOBAL_LOADER;
+        } else {
+            setFlag(SAVE_INFO_EX_LOADER, SAVE_INFO_EX_GLOBAL_LOADER, ndsbootstrap, true);
+        }
         setFlag(SAVE_INFO_EX_NIGHTLY, SAVE_INFO_EX_GLOBAL_NIGHTLY, nightly, true);
         setFlag(SAVE_INFO_EX_DS_MODE, SAVE_INFO_EX_GLOBAL_DS_MODE, dsmode, true);
         setFlag(SAVE_INFO_EX_BOOST_CPU, SAVE_INFO_EX_GLOBAL_BOOST_CPU, boostcpu, true);

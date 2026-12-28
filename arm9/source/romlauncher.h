@@ -14,7 +14,8 @@ enum TLaunchResult {
     ELaunchSDOnly,
     ELaunchRestoreFail,
     ELaunchSlowSD,
-    ELaunchNoFreeSpace
+    ELaunchNoFreeSpace,
+    ELaunchLoaderUnavailable
 };
 
 TLaunchResult launchRom(const std::string& aFullPath, DSRomInfo& aRomInfo, bool aMenu,

@@ -88,6 +88,7 @@ class cGlobalSettings {
     int hbStrap;
     bool overridePluginDefaults;
     bool pico;
+    bool woodLoader;
     bool dsiWareUnlaunch;
     int iconSource;
     int cardReadDma;

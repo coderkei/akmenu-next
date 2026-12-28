@@ -370,6 +370,7 @@ dldi error = Could not apply the card driver. Reinstall the correct build for yo
 plugin missing = Install the plugin at this path or correct its INI:
 slot1 missing = Restore the Slot-1 launcher from your AKMenu-Next package:
 passme missing = Restore PassMeLoader from your AKMenu-Next package:
+wood unavailable = Wood Loader is unavailable. Select another ROM loader.
 pico missing = Install both Pico-Loader files for your flashcart in /_pico:
 bootstrap hb missing = Install nds-bootstrap's homebrew build here, or change Homebrew Loader:
 bootstrap nightly missing = Install the Nightly build here, or select Release in nds-bootstrap version:

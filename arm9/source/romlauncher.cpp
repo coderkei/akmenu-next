@@ -21,6 +21,9 @@
 #include "launcher/ILauncher.h"
 #include "launcher/NdsBootstrapLauncher.h"
 #include "launcher/DSpicoLauncher.h"
+#include "launcher/WoodLauncher.h"
+#include "launcher/RetailLoader.h"
+#include "fsmngr.h"
 #include "launcher/nds_loader_arm9.h"
 
 static SAVE_TYPE PrefillGame(u32 aGameCode) {
@@ -150,6 +153,15 @@ TLaunchResult launchRom(const std::string& aFullPath, DSRomInfo& aRomInfo, bool 
     bool hb = false;
 
     if (!isHomebrew) {
+        const bool dsiMode = isDSiMode();
+        const bool woodEligible = canUseWoodLoader(fsManager().isFlashcart(), dsiMode,
+                aFullPath.compare(0, 5, "fat:/") == 0, isDsiWare, aRomInfo.isNdz());
+        const RetailLoader selectedLoader = selectRetailLoader(aRomInfo.saveInfo().getLoader(),
+                gs().pico, gs().woodLoader, woodEligible, !aFullPath.empty() && aFullPath[0] == 's',
+                isDsiWare, dsiMode, aRomInfo.isNdz());
+        if (selectedLoader == RetailWood && !WoodLauncher::preflight())
+            return ELaunchLoaderUnavailable;
+
         u32 gameCode;
         memcpy(&gameCode, aRomInfo.saveInfo().gameCode, sizeof(gameCode));  // because alignment
         bool isBigSave = false;
@@ -239,17 +251,16 @@ TLaunchResult launchRom(const std::string& aFullPath, DSRomInfo& aRomInfo, bool 
         u8 language = aRomInfo.saveInfo().getLanguage();
         if (language) flags |= (language << PATCH_LANGUAGE_SHIFT) & PATCH_LANGUAGE_MASK;
 
-        u8 loader = aRomInfo.saveInfo().getLoader();
-        // loader = 0: pico, 1: nds-bootstrap, 2: global
-        const bool usePicoLoader = ((gs().pico && loader == 2) || loader == 0) &&
-                                   aFullPath[0] != 's' &&
-                                   (!isDsiWare || isDSiMode());
-        if (aRomInfo.isNdz() ||
-            usePicoLoader) {
-            launcher = new DSpicoLauncher();
-        }
-        else {
-            launcher = new NdsBootstrapLauncher();
+        switch (selectedLoader) {
+            case RetailWood:
+                launcher = new WoodLauncher();
+                break;
+            case RetailPico:
+                launcher = new DSpicoLauncher();
+                break;
+            default:
+                launcher = new NdsBootstrapLauncher();
+                break;
         }
 
     } else {
